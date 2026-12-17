@@ -8,11 +8,39 @@ let context, volume, timer, nextPhrase;
 let enabled = false;
 let muted = false;
 
+const fallbackTimers = new WeakMap();
+
+function playVideo(video) {
+  const play = () => video.play().catch(() => {});
+  play();
+  if (!video.dataset.backup || fallbackTimers.has(video) || video.readyState >= 2) return;
+  // Use the original silent video only if the optimized copy hasn't started loading.
+  const timer = setTimeout(() => {
+    fallbackTimers.delete(video);
+    if (video.readyState >= 2 || !visible.has(video) || document.hidden || reduced.matches) return;
+    if (navigator.connection?.saveData) return;
+    const local = video.src;
+    video.src = video.dataset.backup;
+    delete video.dataset.backup;
+    video.addEventListener("error", () => {
+      video.src = local;
+      if (visible.has(video) && !document.hidden && !reduced.matches) play();
+    }, {once: true});
+    play();
+  }, 5500);
+  fallbackTimers.set(video, timer);
+}
+
+
 function updatePlayback() {
   for (const video of document.querySelectorAll("video")) {
     if (visible.has(video) && !document.hidden && !reduced.matches) {
-      video.play().catch(() => {});
-    } else video.pause();
+      playVideo(video);
+    } else {
+      clearTimeout(fallbackTimers.get(video));
+      fallbackTimers.delete(video);
+      video.pause();
+    }
   }
   if (context) {
     if (enabled && !document.hidden) context.resume().catch(() => setMusic(false));
