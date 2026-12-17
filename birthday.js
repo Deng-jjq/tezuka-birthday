@@ -1,0 +1,147 @@
+"use strict";
+
+const $ = selector => document.querySelector(selector);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const visible = new Set();
+const music = $(".music-control");
+let context, volume, timer, nextPhrase;
+let enabled = false;
+let muted = false;
+
+function updatePlayback() {
+  for (const video of document.querySelectorAll("video")) {
+    if (visible.has(video) && !document.hidden && !reduced.matches) {
+      video.play().catch(() => {});
+    } else video.pause();
+  }
+  if (context) {
+    if (enabled && !document.hidden) context.resume().catch(() => setMusic(false));
+    else context.suspend().catch(() => {});
+  }
+}
+
+if ("IntersectionObserver" in window) {
+  document.documentElement.classList.add("js");
+  const observer = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (target.tagName === "VIDEO") {
+        if (isIntersecting) visible.add(target);
+        else visible.delete(target);
+      } else if (isIntersecting) {
+        target.classList.add("is-visible");
+        observer.unobserve(target);
+      }
+    }
+    updatePlayback();
+  }, {threshold: 0.06});
+  document.querySelectorAll("[data-reveal], video").forEach(el => observer.observe(el));
+} else {
+  document.querySelectorAll("video").forEach(el => visible.add(el));
+  updatePlayback();
+}
+document.addEventListener("visibilitychange", updatePlayback);
+reduced.addEventListener("change", updatePlayback);
+
+function setMusic(on) {
+  if (on && !context) {
+    try {
+      context = new AudioContext();
+      const compressor = context.createDynamicsCompressor();
+      volume = context.createGain();
+      volume.gain.setValueAtTime(0.4, context.currentTime);
+      volume.connect(compressor);
+      compressor.connect(context.destination);
+      nextPhrase = 0;
+    } catch {
+      music.hidden = true;
+      return;
+    }
+  }
+  clearInterval(timer);
+  enabled = on;
+  muted = !on;
+  music.classList.toggle("is-playing", on);
+  music.setAttribute("aria-pressed", String(on));
+  music.setAttribute("aria-label", on ? "暂停祝福音乐" : "播放祝福音乐");
+  music.querySelector("strong").textContent = on ? "祝福音乐播放中" : "播放祝福音乐";
+  music.querySelector("small").textContent = on ? "TAP TO PAUSE" : "TAP TO START";
+  updatePlayback();
+  if (on) {
+    const tick = () => {
+      if (document.hidden || context.currentTime < nextPhrase) return;
+      scheduleWarmPhrase(context, volume);
+      nextPhrase = context.currentTime + 12;
+    };
+    tick();
+    timer = setInterval(tick, 50);
+  }
+}
+const start = () => { if (!enabled && !muted) setMusic(true); };
+music.onclick = () => setMusic(!enabled);
+$(".primary-cta").onclick = () => { $("#story").scrollIntoView(); start(); };
+$(".header-note").onclick = () => $("#finale").scrollIntoView();
+
+function piece(parent, props, tag = "i", cls = "") {
+  const item = document.createElement(tag);
+  item.className = cls;
+  for (const [key, value] of Object.entries(props)) item.style.setProperty(key, value);
+  parent.append(item);
+  return item;
+}
+for (let i = 0; i < 16; i++) {
+  piece($(".ambient-blessing-field"), {
+    "--ambient-index": i, "--ambient-x": (i * 41 % 100) + "%", "--ambient-delay": (i % 8 * -1.7) + "s"
+  });
+}
+
+function burst(card, index) {
+  const rect = card.querySelector(".gift-media").getBoundingClientRect();
+  if (rect.bottom < 0 || rect.top > innerHeight) return;
+  const node = piece($(".burst-layer"), {
+    left: (rect.left + rect.width / 2) + "px", top: (rect.top + 42) + "px"
+  }, "div", "wish-burst");
+  piece(node, {}, "i", "burst-ring");
+  for (let i = 0; i < 10; i++) piece(node, {"--ray": i}, "i", "burst-ray");
+  blessingSets[index].forEach((word, i) => {
+    piece(node, {"--word": i}, "span").textContent = word;
+  });
+  setTimeout(() => node.remove(), 2200);
+}
+const cards = document.querySelectorAll(".gift-card");
+let pendingBurst;
+cards.forEach((card, index) => {
+  card.onclick = () => {
+    const opening = !card.classList.contains("is-open");
+    clearTimeout(pendingBurst);
+    $(".burst-layer").replaceChildren();
+    cards.forEach(other => {
+      const active = opening && card === other;
+      const button = other.querySelector("button");
+      other.classList.toggle("is-open", active);
+      other.querySelector(".gift-message").setAttribute("aria-hidden", String(!active));
+      button.setAttribute("aria-expanded", String(active));
+      button.setAttribute("aria-label", (active ? "收起" : "打开") + other.querySelector("h3").textContent);
+      button.firstElementChild.textContent = active ? "×" : "+";
+    });
+    if (opening) {
+      if (!reduced.matches) pendingBurst = setTimeout(() => burst(card, index), 1200);
+      start();
+    }
+  };
+});
+
+let finaleTimer;
+$(".wish-button").onclick = () => {
+  const stage = $("#celebration");
+  clearTimeout(finaleTimer);
+  $("#finale").classList.add("wish-is-lit");
+  stage.replaceChildren($("#surprise").content.cloneNode(true));
+  celebrationPieces.forEach(style => piece($(".celebration-pieces"), style));
+  for (let i = 0; i < 28; i++) {
+    piece($(".confetti-field"), {
+      "--x": (i * 37 % 100) + "%", "--delay": (i % 7 * 90) + "ms", "--spin": (i % 2 ? 520 : -520) + "deg"
+    });
+  }
+  finaleTimer = setTimeout(() => stage.replaceChildren(), 5500);
+  start();
+};
