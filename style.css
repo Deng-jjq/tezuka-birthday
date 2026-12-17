@@ -264,6 +264,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--neon); outline-
 .finale-copy h2 { margin: 18px 0 0; font-size: clamp(42px, 5.3vw, 84px); font-weight: 900; line-height: 1.22; letter-spacing: -0.06em; }
 .finale-copy > p:not(.script-accent) { margin: 36px 0 0; color: var(--cream-muted); font: 500 11px/1.9 var(--mono); letter-spacing: 0.16em; }
 .wish-button { margin-top: 42px; min-width: 260px; font-weight: 700; }
+#wish-hint { margin: 12px 0 0 20px; color: var(--cream-muted); font-size: 12px; letter-spacing: .08em; }
+.music-control.is-finale { z-index: 75; }
+.is-finale .music-bars i { display: none; }
+.is-finale .music-bars::after { content: ""; width: 11px; height: 11px; background: currentColor; border-radius: 2px; }
 .wish-button:disabled { color: var(--space); cursor: default; background: var(--neon); }
 .constellation { position: absolute; z-index: 2; left: 7%; bottom: 18%; display: flex; align-items: center; opacity: 0.56; }
 .constellation span {

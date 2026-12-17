@@ -4,6 +4,10 @@ const $ = selector => document.querySelector(selector);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const visible = new Set();
 const music = $(".music-control");
+const wish = $("#birthday-wish");
+const wishButton = $(".wish-button");
+const hint = $("#wish-hint");
+let inFinale = false;
 let context, volume, timer, nextPhrase;
 let enabled = false;
 let muted = false;
@@ -43,7 +47,7 @@ function updatePlayback() {
     }
   }
   if (context) {
-    if (enabled && !document.hidden) context.resume().catch(() => setMusic(false));
+    if (enabled && !document.hidden && !inFinale) context.resume().catch(() => setMusic(false));
     else context.suspend().catch(() => {});
   }
 }
@@ -88,15 +92,11 @@ function setMusic(on) {
   clearInterval(timer);
   enabled = on;
   muted = !on;
-  music.classList.toggle("is-playing", on);
-  music.setAttribute("aria-pressed", String(on));
-  music.setAttribute("aria-label", on ? "暂停祝福音乐" : "播放祝福音乐");
-  music.querySelector("strong").textContent = on ? "祝福音乐播放中" : "播放祝福音乐";
-  music.querySelector("small").textContent = on ? "TAP TO PAUSE" : "TAP TO START";
+  renderControl();
   updatePlayback();
   if (on) {
     const tick = () => {
-      if (document.hidden || context.currentTime < nextPhrase) return;
+      if (document.hidden || inFinale || context.currentTime < nextPhrase) return;
       scheduleWarmPhrase(context, volume);
       nextPhrase = context.currentTime + 12;
     };
@@ -104,8 +104,16 @@ function setMusic(on) {
     timer = setInterval(tick, 50);
   }
 }
-const start = () => { if (!enabled && !muted) setMusic(true); };
-music.onclick = () => setMusic(!enabled);
+function renderControl() {
+  music.classList.toggle("is-playing", enabled && !inFinale);
+  music.classList.toggle("is-finale", inFinale);
+  music.setAttribute("aria-pressed", String(inFinale || enabled));
+  music.setAttribute("aria-label", inFinale ? "停止生日彩蛋" : enabled ? "暂停祝福音乐" : "播放祝福音乐");
+  music.querySelector("strong").textContent = inFinale ? "停止生日彩蛋" : enabled ? "祝福音乐播放中" : "播放祝福音乐";
+  music.querySelector("small").textContent = inFinale ? "TAP TO STOP" : enabled ? "TAP TO PAUSE" : "TAP TO START";
+}
+const start = () => { if (!enabled && !muted && !inFinale) setMusic(true); };
+music.onclick = () => inFinale ? finishWish() : setMusic(!enabled);
 $(".primary-cta").onclick = () => { $("#story").scrollIntoView(); start(); };
 $(".header-note").onclick = () => $("#finale").scrollIntoView();
 
@@ -159,7 +167,7 @@ cards.forEach((card, index) => {
 });
 
 let finaleTimer;
-$(".wish-button").onclick = () => {
+function celebrate() {
   const stage = $("#celebration");
   clearTimeout(finaleTimer);
   $("#finale").classList.add("wish-is-lit");
@@ -171,5 +179,56 @@ $(".wish-button").onclick = () => {
     });
   }
   finaleTimer = setTimeout(() => stage.replaceChildren(), 5500);
-  start();
+}
+
+// Suspend the background loop without changing the listener's music preference.
+let requestId = 0;
+let celebrated = false;
+function finishWish(failed = false) {
+  if (!inFinale) return;
+  inFinale = false;
+  requestId++;
+  wish.pause();
+  clearTimeout(finaleTimer);
+  $("#celebration").replaceChildren();
+  wishButton.firstElementChild.textContent = failed ? "重新加载生日彩蛋" : "再次播放生日彩蛋";
+  hint.textContent = failed ? "音频未能播放，请点击重试" : "再听一次 · 00:24";
+  renderControl();
+  updatePlayback();
+}
+
+function playWish() {
+  const current = ++requestId;
+  wish.play().catch(() => {
+    if (current === requestId && !document.hidden) finishWish(true);
+  });
+}
+
+wishButton.onclick = () => {
+  inFinale = true;
+  celebrated = false;
+  renderControl();
+  updatePlayback();
+  wishButton.firstElementChild.textContent = "从头播放生日彩蛋";
+  hint.textContent = "正在加载生日彩蛋…";
+  if (wish.error) wish.load();
+  wish.pause();
+  wish.currentTime = 0;
+  wish.volume = 0.88;
+  playWish();
 };
+wish.addEventListener("playing", () => {
+  if (!inFinale || document.hidden) return;
+  hint.textContent = "生日彩蛋播放中 · 点击右下角停止";
+  if (!celebrated) {
+    celebrated = true;
+    celebrate();
+  }
+});
+wish.addEventListener("ended", () => finishWish());
+wish.addEventListener("error", () => finishWish(true));
+document.addEventListener("visibilitychange", () => {
+  if (!inFinale) return;
+  if (document.hidden) wish.pause();
+  else playWish();
+});

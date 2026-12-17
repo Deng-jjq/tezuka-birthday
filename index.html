@@ -13,9 +13,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#010828">
   <link rel="icon" href="./favicon.svg">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=1220-audio">
   <script defer src="./original.js"></script>
-  <script defer src="./birthday.js"></script>
+  <script defer src="./birthday.js?v=1220-audio"></script>
 </head>
 <body>
     <main>
@@ -138,7 +138,9 @@
           <p class="script-accent">one more thing</p>
           <h2 id="finale-title">愿你所行皆坦途<br />所遇皆温柔<br />所念皆如愿</h2>
           <p>HAPPY BIRTHDAY, TEZUKA.<br />THE BEST IS YET TO COME.</p>
-          <button class="wish-button liquid-glass" type="button">点亮手冢的生日星轨 <span aria-hidden="true">✦</span></button>
+          <button class="wish-button liquid-glass" type="button" aria-describedby="wish-hint"><span>点亮手冢的生日星轨</span> <span aria-hidden="true">✦</span></button>
+          <div id="wish-hint" role="status">点击收听生日彩蛋 · 00:24</div>
+          <audio id="birthday-wish" src="./assets/birthday-wish.m4a" preload="auto"></audio>
         </div>
 
         <div class="constellation" aria-hidden="true"><span>12</span><i></i><span>20</span><i></i><span>✦</span></div>
